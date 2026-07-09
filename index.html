@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LED Neon Signboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts for styled text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gaegu:wght@400;700&family=Gothic+A1:wght@400;700;900&family=Nanum+Myeongjo:wght@700;800&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            neonMint: '#00F5D4',
+            neonPink: '#FF007F',
+            neonYellow: '#FEE440',
+            neonBlue: '#00F0FF',
+            modernGray: {
+              50: '#F8F9FA',
+              100: '#E9ECEF',
+              200: '#DEE2E6',
+              800: '#212529',
+              900: '#121212',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 폰트 클래스 매핑 */
+    .font-gothic { font-family: 'Gothic A1', sans-serif; font-weight: 900; }
+    .font-myeongjo { font-family: 'Nanum Myeongjo', serif; font-weight: 800; }
+    .font-cute { font-family: 'Gaegu', cursive; font-weight: 700; }
+    .font-neon { font-family: 'Orbitron', sans-serif; font-weight: 900; }
+
+    /* 커스텀 슬라이더 스타일 */
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #00F5D4;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0, 245, 212, 0.6);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.2);
+    }
+
+    /* 전광판 기본 애니메이션 관련 */
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .animate-blink {
+      animation: blink 0.8s infinite;
+    }
+
+    /* 가로모드 전환 애니메이션 및 전체화면용 */
+    #fullscreen-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      z-index: 9999;
+      background-color: #000;
+      overflow: hidden;
+    }
+
+    /* 모바일 가로모드 강제 유도시 회전 안내 레이어 */
+    #rotation-notice {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(18, 18, 18, 0.95);
+      z-index: 10000;
+      color: white;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 커스텀 스크롤바 숨기기 */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #DEE2E6;
+      border-radius: 4px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #343A40;
+    }
+  </style>
+</head>
+<body class="bg-modernGray-50 dark:bg-modernGray-900 text-modernGray-800 dark:text-white transition-colors duration-300 font-sans select-none overflow-x-hidden h-screen flex flex-col">
+
+  <!-- 헤더 영역 -->
+  <header class="flex justify-between items-center px-4 py-3 bg-white dark:bg-modernGray-800 border-b border-modernGray-200 dark:border-neutral-700 shrink-0">
+    <div class="flex items-center space-x-2">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-neonPink to-neonMint flex items-center justify-center text-white shadow-md">
+        <i class="fa-solid fa-square-poll-horizontal text-sm"></i>
+      </div>
+      <h1 class="text-base font-bold tracking-tight bg-gradient-to-r from-neutral-800 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">LED Signboard</h1>
+    </div>
+    
+    <!-- 테마 토글 버튼 -->
+    <button id="theme-toggle" class="p-2 rounded-full hover:bg-modernGray-100 dark:hover:bg-neutral-700 text-neutral-500 dark:text-neutral-300 transition-colors focus:outline-none" aria-label="테마 전환">
+      <i class="fa-solid fa-moon text-lg block dark:hidden"></i>
+      <i class="fa-solid fa-sun text-lg hidden dark:block text-neonYellow"></i>
+    </button>
+  </header>
+
+  <!-- 메인 레이아웃 (미리보기 40% + 설정 컨트롤러 60%) -->
+  <main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+    
+    <!-- 1. 상단/좌측 40%: 실시간 미리보기 (Preview) -->
+    <section class="h-[35vh] md:h-full md:w-[45%] bg-neutral-900 dark:bg-black relative flex flex-col justify-center items-center overflow-hidden border-b md:border-b-0 md:border-r border-modernGray-200 dark:border-neutral-800 shrink-0">
+      <!-- 상태 뱃지 -->
+      <span class="absolute top-3 left-3 px-2 py-0.5 bg-black/60 backdrop-blur-sm text-xs font-semibold text-neonMint rounded-full uppercase tracking-wider border border-neonMint/30 z-10">
+        <span class="inline-block w-1.5 h-1.5 bg-neonMint rounded-full animate-ping mr-1.5"></span>LIVE PREVIEW
+      </span>
+
+      <!-- 전광판 캔버스 영역 -->
+      <div id="preview-board" class="w-full h-full flex items-center justify-center relative overflow-hidden transition-colors duration-300" style="background-color: #000000;">
+        <!-- 흐르는 텍스트를 감싸는 컨테이너 -->
+        <div id="preview-container" class="absolute whitespace-nowrap flex items-center justify-center px-4">
+          <span id="preview-text" class="text-3xl md:text-4xl font-gothic transition-all duration-200" style="color: #00F5D4;">
+            응원해줘서 고마워!
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 하단/우측 60%: 설정 컨트롤러 -->
+    <section class="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+      
+      <!-- [신규] Gemini API 연동 AI 스마트 어시스턴트 패널 -->
+      <div class="bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 dark:from-indigo-950/40 dark:via-purple-950/40 dark:to-pink-950/40 p-4 rounded-2xl border border-purple-200 dark:border-purple-900/60 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">✨</span>
+            <h3 class="text-sm font-extrabold text-neutral-800 dark:text-neutral-100 tracking-tight">AI 스마트 어시스턴트</h3>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/30">Gemini 2.5 Powered</span>
+        </div>
+        
+        <p class="text-[11px] text-neutral-500 dark:text-neutral-400 leading-normal">
+          원하는 상황이나 응원 테마를 입력하면 AI가 전광판의 문구와 연출 스타일(색상, 효과, 속도)을 완벽하게 맞춤 디자인해 드립니다!
+        </p>
+
+        <!-- 상황별 프리셋 추천 칩 -->
+        <div class="flex flex-wrap gap-1.5 py-1">
+          <button class="ai-preset-chip text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-modernGray-800 border border-neutral-200 dark:border-neutral-700 hover:border-purple-400 transition-all text-neutral-600 dark:text-neutral-300" data-preset="최애 아이돌 콘서트에서 시선강탈할 엄청나고 신나는 응원 연출">🎤 콘서트 시선강탈</button>
+          <button class="ai-preset-chip text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-modernGray-800 border border-neutral-200 dark:border-neutral-700 hover:border-purple-400 transition-all text-neutral-600 dark:text-neutral-300" data-preset="체육대회 청군을 우승으로 이끌 투지 넘치고 에너지 넘치는 응원 연출">⚽ 체육대회 불타는 열정</button>
+          <button class="ai-preset-chip text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-modernGray-800 border border-neutral-200 dark:border-neutral-700 hover:border-purple-400 transition-all text-neutral-600 dark:text-neutral-300" data-preset="감성 가득한 생일 축하 전광판, 파스텔 핑크 아기자기한 연출">🎂 감성 가득 생일</button>
+          <button class="ai-preset-chip text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-modernGray-800 border border-neutral-200 dark:border-neutral-700 hover:border-purple-400 transition-all text-neutral-600 dark:text-neutral-300" data-preset="주변 사람들 빵 터지게 만드는 아주 재미있는 밈(Meme) 전광판">💡 개그/유머 드립</button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="relative">
+            <input type="text" id="ai-prompt-input" placeholder="예: 락 페스티벌에서 제일 튀는 문구랑 연출 어울리게 맞춰줘" 
+              class="w-full pl-3 pr-10 py-3 bg-white dark:bg-modernGray-800 rounded-xl border border-purple-200 dark:border-purple-900/40 text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/40 focus:border-purple-500 transition-all text-neutral-800 dark:text-neutral-100">
+            <button id="clear-ai-input" class="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-neutral-100 dark:bg-neutral-700 flex items-center justify-center text-neutral-400 hover:text-neutral-600 transition-colors">
+              <i class="fa-solid fa-xmark text-[10px]"></i>
+            </button>
+          </div>
+
+          <button id="ai-generate-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs tracking-wider shadow-md hover:shadow-purple-500/20 active:scale-[0.98] transition-all flex items-center justify-center space-x-1.5">
+            <span id="ai-btn-loader" class="hidden"><i class="fa-solid fa-circle-notch animate-spin mr-1"></i>생성 중...</span>
+            <span id="ai-btn-text">✨ AI 전광판 스타일 스타일링</span>
+          </button>
+        </div>
+
+        <!-- AI 피드백 문구 영역 -->
+        <div id="ai-feedback-box" class="hidden p-3 bg-white/60 dark:bg-black/40 rounded-xl border border-purple-200/50 dark:border-purple-950/50 space-y-1">
+          <div class="flex items-center space-x-1.5">
+            <span class="text-xs">💬</span>
+            <span class="text-[10px] font-bold text-purple-600 dark:text-purple-300 uppercase tracking-wide">AI의 연출 비밀</span>
+          </div>
+          <p id="ai-explanation" class="text-xs text-neutral-600 dark:text-neutral-300 italic"></p>
+        </div>
+        
+        <!-- 커스텀 오류 메시지함 -->
+        <div id="ai-error-box" class="hidden p-2.5 bg-red-500/10 border border-red-500/30 rounded-xl text-[11px] text-red-500 flex items-center space-x-1.5">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="ai-error-msg">스타일 추천 도중 에러가 발생했습니다. 잠시 후 다시 시도해 주세요.</span>
+        </div>
+      </div>
+
+      <!-- 텍스트 입력창 -->
+      <div class="space-y-2">
+        <label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider block">응원 문구 입력</label>
+        <div class="relative">
+          <input type="text" id="input-text" value="응원해줘서 고마워!" placeholder="여기에 문구를 입력하세요" 
+            class="w-full px-4 py-3.5 bg-white dark:bg-modernGray-800 rounded-2xl border border-modernGray-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neonMint/40 focus:border-neonMint text-sm transition-all" maxlength="40">
+          <button id="clear-text" class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-neutral-100 dark:bg-neutral-700 flex items-center justify-center text-neutral-400 hover:text-neutral-600 transition-colors">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 폰트 스타일 선택 -->
+      <div class="space-y-2">
+        <label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider block">폰트 스타일</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button data-font="gothic" class="font-chip active-chip px-3 py-2.5 rounded-xl border font-gothic text-xs text-center transition-all bg-neonMint/10 border-neonMint text-neonMint dark:text-neonMint">
+            고딕
+          </button>
+          <button data-font="myeongjo" class="font-chip px-3 py-2.5 rounded-xl border font-myeongjo text-xs text-center transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300">
+            명조
+          </button>
+          <button data-font="cute" class="font-chip px-3 py-2.5 rounded-xl border font-cute text-sm text-center transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300">
+            손글씨
+          </button>
+          <button data-font="neon" class="font-chip px-3 py-2.5 rounded-xl border font-neon text-xs text-center transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300">
+            NEON
+          </button>
+        </div>
+      </div>
+
+      <!-- 글자 색상 & 배경 색상 팔레트 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- 글자 색상 -->
+        <div class="space-y-2">
+          <label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider block">글자 색상</label>
+          <div class="flex items-center space-x-3 bg-white dark:bg-modernGray-800 p-3 rounded-2xl border border-modernGray-200 dark:border-neutral-700">
+            <!-- 프리셋 동그라미 -->
+            <div id="text-preset-container" class="flex-1 flex justify-between">
+              <button data-color="#00F5D4" class="text-color-preset w-7 h-7 rounded-full bg-neonMint ring-2 ring-offset-2 ring-neonMint focus:outline-none"></button>
+              <button data-color="#FF007F" class="text-color-preset w-7 h-7 rounded-full bg-neonPink focus:outline-none"></button>
+              <button data-color="#FEE440" class="text-color-preset w-7 h-7 rounded-full bg-neonYellow focus:outline-none"></button>
+              <button data-color="#00F0FF" class="text-color-preset w-7 h-7 rounded-full bg-neonBlue focus:outline-none"></button>
+              <button data-color="#FFFFFF" class="text-color-preset w-7 h-7 rounded-full bg-white border border-neutral-300 focus:outline-none"></button>
+            </div>
+            <!-- 직접 선택 커스텀 컬러 피커 -->
+            <div class="w-px h-6 bg-neutral-200 dark:bg-neutral-700"></div>
+            <label class="relative cursor-pointer w-7 h-7 rounded-full bg-gradient-to-tr from-red-500 via-green-500 to-blue-500 shadow-sm flex items-center justify-center">
+              <input type="color" id="text-color-input" value="#00F5D4" class="absolute inset-0 opacity-0 cursor-pointer">
+              <i class="fa-solid fa-palette text-[10px] text-white drop-shadow"></i>
+            </label>
+          </div>
+        </div>
+
+        <!-- 배경 색상 -->
+        <div class="space-y-2">
+          <label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider block">배경 색상</label>
+          <div class="flex items-center space-x-3 bg-white dark:bg-modernGray-800 p-3 rounded-2xl border border-modernGray-200 dark:border-neutral-700">
+            <!-- 프리셋 동그라미 -->
+            <div id="bg-preset-container" class="flex-1 flex justify-between">
+              <button data-bg="#000000" class="bg-color-preset w-7 h-7 rounded-full bg-black ring-2 ring-offset-2 ring-black focus:outline-none"></button>
+              <button data-bg="#121824" class="bg-color-preset w-7 h-7 rounded-full bg-[#121824] focus:outline-none"></button>
+              <button data-bg="#2D006B" class="bg-color-preset w-7 h-7 rounded-full bg-[#2D006B] focus:outline-none"></button>
+              <button data-bg="#00352C" class="bg-color-preset w-7 h-7 rounded-full bg-[#00352C] focus:outline-none"></button>
+              <button data-bg="#FFFFFF" class="bg-color-preset w-7 h-7 rounded-full bg-white border border-neutral-300 focus:outline-none"></button>
+            </div>
+            <!-- 직접 선택 커스텀 컬러 피커 -->
+            <div class="w-px h-6 bg-neutral-200 dark:bg-neutral-700"></div>
+            <label class="relative cursor-pointer w-7 h-7 rounded-full bg-gradient-to-tr from-red-500 via-green-500 to-blue-500 shadow-sm flex items-center justify-center">
+              <input type="color" id="bg-color-input" value="#000000" class="absolute inset-0 opacity-0 cursor-pointer">
+              <i class="fa-solid fa-palette text-[10px] text-white drop-shadow"></i>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 효과(Effect) 및 모드 제어 -->
+      <div class="space-y-4">
+        <label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider block">텍스트 연출 효과</label>
+        
+        <div class="grid grid-cols-3 gap-3">
+          <!-- 흐르기 선택 -->
+          <button id="btn-flow" class="effect-btn px-4 py-3 rounded-2xl border flex flex-col items-center justify-center space-y-1.5 transition-all bg-neonMint/10 border-neonMint text-neonMint">
+            <i class="fa-solid fa-arrows-left-right text-lg"></i>
+            <span class="text-xs font-semibold">좌우 흐르기</span>
+          </button>
+          
+          <!-- 깜빡임(Blink) 선택 -->
+          <button id="btn-blink" class="effect-btn px-4 py-3 rounded-2xl border flex flex-col items-center justify-center space-y-1.5 transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300">
+            <i class="fa-solid fa-bolt text-lg"></i>
+            <span class="text-xs font-semibold">깜빡임</span>
+          </button>
+
+          <!-- 네온 글로우 선택 -->
+          <button id="btn-glow" class="effect-btn px-4 py-3 rounded-2xl border flex flex-col items-center justify-center space-y-1.5 transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300">
+            <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+            <span class="text-xs font-semibold">네온 효과</span>
+          </button>
+        </div>
+
+        <!-- 흐르기 제어 세부 설정 (방향 및 속도) -->
+        <div id="flow-controls" class="p-4 bg-white dark:bg-modernGray-800 rounded-2xl border border-modernGray-200 dark:border-neutral-700 space-y-4 transition-all">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-semibold text-neutral-500 dark:text-neutral-400">흐르는 방향</span>
+            <div class="flex bg-neutral-100 dark:bg-neutral-700 p-1 rounded-xl">
+              <button id="dir-left" class="dir-btn px-3 py-1 text-xs font-bold rounded-lg bg-white dark:bg-neutral-600 shadow-sm text-neutral-800 dark:text-white transition-all">왼쪽</button>
+              <button id="dir-right" class="dir-btn px-3 py-1 text-xs font-semibold rounded-lg text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-all">오른쪽</button>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-neutral-500 dark:text-neutral-400">이동 속도</span>
+              <span id="speed-val" class="font-bold text-neonMint">Level 3</span>
+            </div>
+            <input type="range" id="flow-speed" min="1" max="5" value="3" class="w-full h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-lg appearance-none cursor-pointer accent-neonMint">
+          </div>
+        </div>
+      </div>
+
+      <!-- 전체화면 시작 대형 버튼 -->
+      <div class="pt-4 pb-8">
+        <button id="start-fullscreen" class="w-full py-4 rounded-2xl bg-gradient-to-r from-neonMint to-neonBlue text-black font-extrabold text-base tracking-wide shadow-lg shadow-neonMint/20 hover:shadow-neonMint/40 hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center space-x-2">
+          <i class="fa-solid fa-play text-sm"></i>
+          <span>전체화면 전광판 시작</span>
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ③ 전체화면 전광판 모드 오버레이 (Full Screen Mode) -->
+  <div id="fullscreen-overlay" class="flex items-center justify-center">
+    <div id="full-board" class="w-full h-full flex items-center justify-center relative overflow-hidden">
+      <!-- 조작 안내 힌트 토스트 (3초간 보이고 사라짐) -->
+      <div id="hint-toast" class="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-black/80 backdrop-blur border border-neutral-800 text-white text-xs font-semibold rounded-full z-50 pointer-events-none opacity-100 transition-opacity duration-500 flex items-center space-x-2">
+        <i class="fa-solid fa-hand-pointer text-neonMint animate-bounce"></i>
+        <span>화면을 터치하면 설정으로 돌아갑니다</span>
+      </div>
+
+      <!-- 본체 흐르는 텍스트 -->
+      <div id="full-container" class="absolute whitespace-nowrap flex items-center justify-center px-8">
+        <span id="full-text" class="text-8xl font-gothic tracking-wide leading-none select-none">
+          응원해줘서 고마워!
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 가로모드 안내 오버레이 -->
+  <div id="rotation-notice">
+    <i class="fa-solid fa-mobile-screen text-4xl text-neonMint animate-bounce mb-4 rotate-90"></i>
+    <p class="text-base font-bold text-white text-center px-6 leading-relaxed">
+      가로 방향으로 전광판을 시청해주세요!<br>
+      <span class="text-xs font-medium text-neutral-400 mt-2 block">(스마트폰 자동회전을 켜시면 더욱 좋습니다)</span>
+    </p>
+  </div>
+
+  <script>
+    // --- 상태 관리 객체 (State Management) ---
+    const state = {
+      text: "응원해줘서 고마워!",
+      font: "gothic", // gothic, myeongjo, cute, neon
+      textColor: "#00F5D4",
+      bgColor: "#000000",
+      flowEnabled: true,
+      flowDirection: "left", // left, right
+      flowSpeed: 3, // 1~5
+      blinkEnabled: false,
+      glowEnabled: false,
+      isDark: false
+    };
+
+    // --- DOM 요소 캐싱 ---
+    const el = {
+      themeToggle: document.getElementById('theme-toggle'),
+      inputText: document.getElementById('input-text'),
+      clearText: document.getElementById('clear-text'),
+      fontChips: document.querySelectorAll('.font-chip'),
+      textColorPreset: document.querySelectorAll('.text-color-preset'),
+      textColorInput: document.getElementById('text-color-input'),
+      bgColorPreset: document.querySelectorAll('.bg-color-preset'),
+      bgColorInput: document.getElementById('bg-color-input'),
+      btnFlow: document.getElementById('btn-flow'),
+      btnBlink: document.getElementById('btn-blink'),
+      btnGlow: document.getElementById('btn-glow'),
+      flowControls: document.getElementById('flow-controls'),
+      dirLeft: document.getElementById('dir-left'),
+      dirRight: document.getElementById('dir-right'),
+      flowSpeed: document.getElementById('flow-speed'),
+      speedVal: document.getElementById('speed-val'),
+      startFullscreen: document.getElementById('start-fullscreen'),
+      
+      // AI 관련 요소
+      aiPromptInput: document.getElementById('ai-prompt-input'),
+      aiGenerateBtn: document.getElementById('ai-generate-btn'),
+      aiBtnLoader: document.getElementById('ai-btn-loader'),
+      aiBtnText: document.getElementById('ai-btn-text'),
+      aiPresetChips: document.querySelectorAll('.ai-preset-chip'),
+      clearAiInput: document.getElementById('clear-ai-input'),
+      aiFeedbackBox: document.getElementById('ai-feedback-box'),
+      aiExplanation: document.getElementById('ai-explanation'),
+      aiErrorBox: document.getElementById('ai-error-box'),
+      aiErrorMsg: document.getElementById('ai-error-msg'),
+
+      // 프리뷰 대상
+      previewBoard: document.getElementById('preview-board'),
+      previewContainer: document.getElementById('preview-container'),
+      previewText: document.getElementById('preview-text'),
+
+      // 풀스크린 대상
+      fullscreenOverlay: document.getElementById('fullscreen-overlay'),
+      fullBoard: document.getElementById('full-board'),
+      fullContainer: document.getElementById('full-container'),
+      fullText: document.getElementById('full-text'),
+      hintToast: document.getElementById('hint-toast'),
+      rotationNotice: document.getElementById('rotation-notice')
+    };
+
+    // --- 애니메이션 프레임 제어 변수 ---
+    let previewAnimFrameId = null;
+    let fullAnimFrameId = null;
+    let previewPos = 0;
+    let fullPos = 0;
+
+    // --- 초기화 및 로드 이벤트 ---
+    window.addEventListener('DOMContentLoaded', () => {
+      // 시스템 다크모드 탐색 및 반영
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        setTheme(true);
+      }
+      updateUI();
+      startAnimationLoops();
+    });
+
+    // --- 테마 스위처 ---
+    function setTheme(dark) {
+      state.isDark = dark;
+      if (dark) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('light');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+      }
+    }
+
+    el.themeToggle.addEventListener('click', () => {
+      setTheme(!state.isDark);
+    });
+
+    // --- 기능 및 상태 동기화 함수 ---
+    function updateUI() {
+      // 1. 텍스트 설정
+      el.previewText.textContent = state.text;
+      el.fullText.textContent = state.text;
+      el.inputText.value = state.text;
+
+      // 2. 폰트 클래스 업데이트
+      const fontClasses = ['font-gothic', 'font-myeongjo', 'font-cute', 'font-neon'];
+      fontClasses.forEach(cls => {
+        el.previewText.classList.remove(cls);
+        el.fullText.classList.remove(cls);
+      });
+      const selectedFontClass = `font-${state.font}`;
+      el.previewText.classList.add(selectedFontClass);
+      el.fullText.classList.add(selectedFontClass);
+
+      // 폰트 칩 액티브 클래스 교체
+      el.fontChips.forEach(chip => {
+        const isSelected = chip.dataset.font === state.font;
+        if (isSelected) {
+          chip.className = `font-chip px-3 py-2.5 rounded-xl border ${selectedFontClass} text-xs text-center transition-all bg-neonMint/10 border-neonMint text-neonMint dark:text-neonMint`;
+        } else {
+          // 비활성 폰트 고유 클래스로 렌더링
+          const fCls = `font-${chip.dataset.font}`;
+          chip.className = `font-chip px-3 py-2.5 rounded-xl border ${fCls} text-xs text-center transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300`;
+        }
+      });
+
+      // 3. 색상 값 적용
+      el.previewBoard.style.backgroundColor = state.bgColor;
+      el.fullBoard.style.backgroundColor = state.bgColor;
+      
+      el.previewText.style.color = state.textColor;
+      el.fullText.style.color = state.textColor;
+      
+      el.textColorInput.value = state.textColor;
+      el.bgColorInput.value = state.bgColor;
+
+      // 프리셋 서클 하이라이팅 매칭 보정
+      el.textColorPreset.forEach(p => {
+        if(p.dataset.color.toUpperCase() === state.textColor.toUpperCase()) {
+          p.classList.add('ring-2', 'ring-offset-2', 'ring-neonMint');
+        } else {
+          p.classList.remove('ring-2', 'ring-offset-2', 'ring-neonMint');
+        }
+      });
+
+      el.bgColorPreset.forEach(p => {
+        const activeRing = p.dataset.bg === '#FFFFFF' ? 'ring-neutral-400' : 'ring-black';
+        if(p.dataset.bg.toUpperCase() === state.bgColor.toUpperCase()) {
+          p.classList.add('ring-2', 'ring-offset-2', activeRing);
+        } else {
+          p.classList.remove('ring-2', 'ring-offset-2', 'ring-black', 'ring-neutral-400');
+        }
+      });
+
+      // 4. 효과 버튼 및 제어반
+      // 흐르기 활성 유무
+      if (state.flowEnabled) {
+        activateEffectBtn(el.btnFlow);
+        el.flowControls.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        deactivateEffectBtn(el.btnFlow);
+        el.flowControls.classList.add('opacity-40', 'pointer-events-none');
+      }
+
+      // 깜빡임 활성 유무
+      if (state.blinkEnabled) {
+        activateEffectBtn(el.btnBlink);
+        el.previewText.classList.add('animate-blink');
+        el.fullText.classList.add('animate-blink');
+      } else {
+        deactivateEffectBtn(el.btnBlink);
+        el.previewText.classList.remove('animate-blink');
+        el.fullText.classList.remove('animate-blink');
+      }
+
+      // 네온 활성 유무
+      if (state.glowEnabled) {
+        activateEffectBtn(el.btnGlow);
+        const glowColor = state.textColor;
+        const shadowStyle = `0 0 10px ${glowColor}, 0 0 20px ${glowColor}, 0 0 40px ${glowColor}`;
+        el.previewText.style.textShadow = shadowStyle;
+        el.fullText.style.textShadow = shadowStyle;
+      } else {
+        deactivateEffectBtn(el.btnGlow);
+        el.previewText.style.textShadow = 'none';
+        el.fullText.style.textShadow = 'none';
+      }
+
+      // 방향 버튼 업데이트
+      if (state.flowDirection === 'left') {
+        el.dirLeft.className = "dir-btn px-3 py-1 text-xs font-bold rounded-lg bg-white dark:bg-neutral-600 shadow-sm text-neutral-800 dark:text-white transition-all";
+        el.dirRight.className = "dir-btn px-3 py-1 text-xs font-semibold rounded-lg text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-all";
+      } else {
+        el.dirRight.className = "dir-btn px-3 py-1 text-xs font-bold rounded-lg bg-white dark:bg-neutral-600 shadow-sm text-neutral-800 dark:text-white transition-all";
+        el.dirLeft.className = "dir-btn px-3 py-1 text-xs font-semibold rounded-lg text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-all";
+      }
+
+      // 속도 출력값
+      el.speedVal.textContent = `Level ${state.flowSpeed}`;
+      el.flowSpeed.value = state.flowSpeed;
+    }
+
+    function activateEffectBtn(btn) {
+      btn.className = "effect-btn px-4 py-3 rounded-2xl border flex flex-col items-center justify-center space-y-1.5 transition-all bg-neonMint/10 border-neonMint text-neonMint";
+    }
+
+    function deactivateEffectBtn(btn) {
+      btn.className = "effect-btn px-4 py-3 rounded-2xl border flex flex-col items-center justify-center space-y-1.5 transition-all bg-white dark:bg-modernGray-800 border-modernGray-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300";
+    }
+
+    // --- 애니메이션 엔진 (정밀 좌우 스크롤 루프) ---
+    function startAnimationLoops() {
+      // 리셋 후 시작
+      if (previewAnimFrameId) cancelAnimationFrame(previewAnimFrameId);
+      if (fullAnimFrameId) cancelAnimationFrame(fullAnimFrameId);
+
+      // 속도 등급 치환 (레벨당 기하급수 배정)
+      const speedMap = [1, 1.8, 2.8, 4.2, 6.5];
+
+      function runPreview() {
+        const speed = speedMap[state.flowSpeed - 1];
+        const textWidth = el.previewContainer.offsetWidth;
+        const boardWidth = el.previewBoard.offsetWidth;
+
+        if (state.flowEnabled) {
+          if (state.flowDirection === 'left') {
+            previewPos -= speed;
+            if (previewPos < -textWidth) {
+              previewPos = boardWidth; // 오른쪽 끝에서 다시 등장
+            }
+          } else {
+            previewPos += speed;
+            if (previewPos > boardWidth) {
+              previewPos = -textWidth; // 왼쪽 끝에서 다시 등장
+            }
+          }
+          el.previewContainer.style.transform = `translateX(${previewPos}px)`;
+        } else {
+          // 흐르기 꺼져있을 땐 중앙 정렬 유지
+          el.previewContainer.style.transform = `none`;
+          previewPos = 0;
+        }
+        previewAnimFrameId = requestAnimationFrame(runPreview);
+      }
+
+      function runFull() {
+        const speed = speedMap[state.flowSpeed - 1] * 1.8; // 풀스크린은 해상도가 크므로 기여 배수 추가
+        const textWidth = el.fullContainer.offsetWidth;
+        const boardWidth = el.fullBoard.offsetWidth;
+
+        if (state.flowEnabled) {
+          if (state.flowDirection === 'left') {
+            fullPos -= speed;
+            if (fullPos < -textWidth) {
+              fullPos = boardWidth;
+            }
+          } else {
+            fullPos += speed;
+            if (fullPos > boardWidth) {
+              fullPos = -textWidth;
+            }
+          }
+          el.fullContainer.style.transform = `translateX(${fullPos}px)`;
+        } else {
+          el.fullContainer.style.transform = `none`;
+          fullPos = 0;
+        }
+        fullAnimFrameId = requestAnimationFrame(runFull);
+      }
+
+      previewAnimFrameId = requestAnimationFrame(runPreview);
+      fullAnimFrameId = requestAnimationFrame(runFull);
+    }
+
+    // --- Gemini API 통신 및 AI 추천 로직 ---
+    const apiKey = ""; // 이 환경에서는 런타임에 제공됩니다.
+
+    // 지수 백오프 기반 API 호출 처리 함수
+    async function callGeminiAPI(promptText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+      const systemInstruction = "You are an expert LED signboard styling designer. Based on the user's situation or cheering concept, return the recommended slogan text, font style, neon color hex codes, flow speed, and effects as a JSON object matching the exact schema requested.";
+      
+      const payload = {
+        contents: [
+          {
+            parts: [
+              { text: `Create a beautiful and striking LED signboard design for this situation: "${promptText}"` }
+            ]
+          }
+        ],
+        systemInstruction: {
+          parts: [{ text: systemInstruction }]
+        },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              text: { type: "STRING", description: "The core catchy cheering slogan in Korean (max 25 chars)." },
+              textColor: { type: "STRING", description: "Vibrant high-contrast neon hex color code for the text (e.g. #00F5D4, #FF007F, #FFFF00)." },
+              bgColor: { type: "STRING", description: "Background hex color code, usually very dark like #000000 or #121824 to make text pop." },
+              font: { type: "STRING", description: "Must be exactly one of: gothic, myeongjo, cute, neon" },
+              flowSpeed: { type: "INTEGER", description: "Speed level from 1 (slow) to 5 (very fast) depending on the energy." },
+              blinkEnabled: { type: "BOOLEAN", description: "True if blinking would match the exciting mood." },
+              glowEnabled: { type: "BOOLEAN", description: "True if a neon neon-glow effect matches best." },
+              explanation: { type: "STRING", description: "A friendly 1-sentence design advice or secret behind this neon look in Korean (max 60 chars)." }
+            },
+            required: ["text", "textColor", "bgColor", "font", "flowSpeed", "blinkEnabled", "glowEnabled", "explanation"]
+          }
+        }
+      };
+
+      let delay = 1000;
+      const maxRetries = 5;
+
+      for (let i = 0; i < maxRetries; i++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            return JSON.parse(textResponse);
+          }
+        } catch (error) {
+          if (i === maxRetries - 1) {
+            throw error;
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay *= 2; // 지수 백오프
+      }
+      throw new Error("Failed after maximum retries.");
+    }
+
+    // AI 생성 버튼 핸들러
+    el.aiGenerateBtn.addEventListener('click', async () => {
+      const prompt = el.aiPromptInput.value.trim();
+      if (!prompt) {
+        showAIError("원하시는 응원 상황이나 키워드를 입력해 주세요!");
+        return;
+      }
+
+      setAILoading(true);
+      hideAIError();
+
+      try {
+        const aiDesign = await callGeminiAPI(prompt);
+        
+        // 가져온 JSON 데이터로 상태 교체 및 적용
+        state.text = aiDesign.text || "응원합니다!";
+        state.textColor = aiDesign.textColor || "#00F5D4";
+        state.bgColor = aiDesign.bgColor || "#000000";
+        state.font = ["gothic", "myeongjo", "cute", "neon"].includes(aiDesign.font) ? aiDesign.font : "gothic";
+        state.flowSpeed = (aiDesign.flowSpeed >= 1 && aiDesign.flowSpeed <= 5) ? aiDesign.flowSpeed : 3;
+        state.blinkEnabled = !!aiDesign.blinkEnabled;
+        state.glowEnabled = !!aiDesign.glowEnabled;
+
+        // UI 갱신 및 프리뷰 위치 조정
+        updateUI();
+        startAnimationLoops();
+
+        // 설명 및 피드백 노출
+        el.aiExplanation.textContent = aiDesign.explanation || "AI가 상황에 맞춰 연출한 디자인 테마입니다.";
+        el.aiFeedbackBox.classList.remove('hidden');
+
+      } catch (err) {
+        console.error(err);
+        showAIError("Gemini API 호출에 실패했습니다. 네트워크 상태를 확인하시거나 잠시 후 다시 시도해 주세요.");
+      } finally {
+        setAILoading(false);
+      }
+    });
+
+    function setAILoading(loading) {
+      if (loading) {
+        el.aiBtnLoader.classList.remove('hidden');
+        el.aiBtnText.classList.add('hidden');
+        el.aiGenerateBtn.disabled = true;
+        el.aiGenerateBtn.classList.add('opacity-80', 'cursor-wait');
+      } else {
+        el.aiBtnLoader.classList.add('hidden');
+        el.aiBtnText.classList.remove('hidden');
+        el.aiGenerateBtn.disabled = false;
+        el.aiGenerateBtn.classList.remove('opacity-80', 'cursor-wait');
+      }
+    }
+
+    function showAIError(msg) {
+      el.aiErrorMsg.textContent = msg;
+      el.aiErrorBox.classList.remove('hidden');
+    }
+
+    function hideAIError() {
+      el.aiErrorBox.classList.add('hidden');
+    }
+
+    // AI 프리셋 버튼 바인딩
+    el.aiPresetChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        el.aiPromptInput.value = chip.dataset.preset;
+        el.aiGenerateBtn.click(); // 바로 추천 실행
+      });
+    });
+
+    el.clearAiInput.addEventListener('click', () => {
+      el.aiPromptInput.value = "";
+    });
+
+
+    // --- 사용자 상호작용 및 이벤트 제어 (기본) ---
+
+    // 1. 문구 입력
+    el.inputText.addEventListener('input', (e) => {
+      state.text = e.target.value || " ";
+      updateUI();
+    });
+    
+    el.clearText.addEventListener('click', () => {
+      state.text = "";
+      el.inputText.value = "";
+      el.inputText.focus();
+      updateUI();
+    });
+
+    // 2. 폰트 선택
+    el.fontChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        state.font = chip.dataset.font;
+        updateUI();
+      });
+    });
+
+    // 3. 프리셋 색상 선택 (글자)
+    el.textColorPreset.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.textColor = btn.dataset.color;
+        el.textColorInput.value = state.textColor;
+        updateUI();
+      });
+    });
+
+    el.textColorInput.addEventListener('input', (e) => {
+      state.textColor = e.target.value;
+      updateUI();
+    });
+
+    // 4. 프리셋 색상 선택 (배경)
+    el.bgColorPreset.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.bgColor = btn.dataset.bg;
+        el.bgColorInput.value = state.bgColor;
+        updateUI();
+      });
+    });
+
+    el.bgColorInput.addEventListener('input', (e) => {
+      state.bgColor = e.target.value;
+      updateUI();
+    });
+
+    // 5. 이펙트 활성 스위칭
+    el.btnFlow.addEventListener('click', () => {
+      state.flowEnabled = !state.flowEnabled;
+      updateUI();
+    });
+
+    el.btnBlink.addEventListener('click', () => {
+      state.blinkEnabled = !state.blinkEnabled;
+      updateUI();
+    });
+
+    el.btnGlow.addEventListener('click', () => {
+      state.glowEnabled = !state.glowEnabled;
+      updateUI();
+    });
+
+    // 6. 상세 흐르기 설정
+    el.dirLeft.addEventListener('click', () => {
+      state.flowDirection = 'left';
+      updateUI();
+    });
+
+    el.dirRight.addEventListener('click', () => {
+      state.flowDirection = 'right';
+      updateUI();
+    });
+
+    el.flowSpeed.addEventListener('input', (e) => {
+      state.flowSpeed = parseInt(e.target.value, 10);
+      updateUI();
+    });
+
+    // --- 전체화면 모드 핸들러 (Immersive Mode) ---
+    
+    // 진입
+    el.startFullscreen.addEventListener('click', async () => {
+      el.fullscreenOverlay.style.display = 'flex';
+      
+      // 폰트 크기 및 마진 레이아웃 극대화 보정
+      adjustFullTextSize();
+
+      // 모바일 웹 뷰포트 가로모드 유도 및 Fullscreen API 시도
+      try {
+        const docEl = document.documentElement;
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) { /* Safari */
+          await docEl.webkitRequestFullscreen();
+        }
+
+        // 화면 방향 가로 회전 강제 시도 (모바일 일부 규격 지원 가능)
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {
+            // 강제 락에 실패할 경우 팝업 안내 레이아웃 활성화(대다수 모바일 브라우저 권한 대응)
+            checkRotation();
+          });
+        } else {
+          checkRotation();
+        }
+      } catch (err) {
+        console.warn("Fullscreen & Orientation API 제한됨: 기본 플레이 적용", err);
+        checkRotation();
+      }
+
+      // 조작 안내용 힌트 노출 후 소멸
+      el.hintToast.style.opacity = '1';
+      setTimeout(() => {
+        el.hintToast.style.opacity = '0';
+      }, 3500);
+    });
+
+    // 반응형 가로방향 감지 및 회전 안내 트리거
+    function checkRotation() {
+      if (window.innerHeight > window.innerWidth) {
+        el.rotationNotice.style.display = 'flex';
+      } else {
+        el.rotationNotice.style.display = 'none';
+      }
+    }
+
+    // 가로/세로 방향 변경시 화면 재감지
+    window.addEventListener('resize', () => {
+      if (el.fullscreenOverlay.style.display === 'flex') {
+        checkRotation();
+        adjustFullTextSize();
+      }
+    });
+
+    // 텍스트 길이와 폰트 종류에 대응해 최적의 풀스크린 텍스트 스케일링
+    function adjustFullTextSize() {
+      const length = state.text.length;
+      let baseSize = "text-8xl";
+      
+      if (length > 15) {
+        baseSize = "text-5xl";
+      } else if (length > 8) {
+        baseSize = "text-7xl";
+      }
+      
+      el.fullText.className = `font-${state.font} ${baseSize} tracking-wider leading-none select-none transition-all duration-200`;
+    }
+
+    // 복귀 (전체화면 오버레이 영역 탭/클릭 시)
+    el.fullscreenOverlay.addEventListener('click', () => {
+      exitFullscreen();
+    });
+
+    async function exitFullscreen() {
+      el.fullscreenOverlay.style.display = 'none';
+      el.rotationNotice.style.display = 'none';
+
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            await document.webkitExitFullscreen();
+          }
+        }
+        if (screen.orientation && screen.orientation.unlock) {
+          screen.orientation.unlock();
+        }
+      } catch (err) {
+        console.log("Fullscreen exit error:", err);
+      }
+    }
+
+    // 안드로이드 뒤로가기 키 대응 바인딩
+    window.addEventListener('popstate', (e) => {
+      if (el.fullscreenOverlay.style.display === 'flex') {
+        e.preventDefault();
+        exitFullscreen();
+      }
+    });
+  </script>
+</body>
+</html>
